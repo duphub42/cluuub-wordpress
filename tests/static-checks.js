@@ -18,6 +18,16 @@ const checks = [
   ['server-side privacy disclosure', /server-side/.test(php) && /WordPress server IP address/.test(php)],
   ['credit link is opt-in and disabled by default', /'show_credit' => 0/.test(php) && /if \( ! empty\( self::settings\(\)\['show_credit'\] \) \)/.test(php)],
 ];
+// Keep third-party workflow code immutable in both CI and release jobs.
+const workflows = path.join(root, '.github/workflows');
+for (const file of fs.readdirSync(workflows).filter(name => /\.ya?ml$/.test(name))) {
+  const lines = fs.readFileSync(path.join(workflows, file), 'utf8').split(/\r?\n/);
+  lines.forEach((line, index) => {
+    const step = line.match(/^\s*(?:-\s*)?uses:\s*["']?([^\s"'#]+)/);
+    if (!step || step[1].startsWith('./')) return;
+    checks.push([`${file}:${index + 1} pins the action to a full commit SHA`, /@[a-f0-9]{40}$/i.test(step[1])]);
+  });
+}
 let failed = false;
 for (const [name, ok] of checks) { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); failed ||= !ok; }
 process.exit(failed ? 1 : 0);
